@@ -9,6 +9,7 @@ All output is JSON to stdout.
 import argparse
 import asyncio
 import json
+import os
 import sys
 
 try:
@@ -267,14 +268,18 @@ def format_device(dev):
 def main():
     parser = argparse.ArgumentParser(description="Panasonic Comfort Cloud bridge for Winch")
     parser.add_argument("command", choices=["login", "get_devices", "get_device", "control"])
-    parser.add_argument("--email", required=True)
-    parser.add_argument("--password", required=True)
     parser.add_argument("--token-file", required=True)
     parser.add_argument("--id", help="Device ID/GUID (for get_device and control)")
     parser.add_argument("--param", help="Parameter name (for control)")
     parser.add_argument("--value", help="Value to set (for control)")
 
     args = parser.parse_args()
+    # Credentials come from the environment, not argv (visible in ps and in error messages).
+    args.email = os.environ.get("PANASONIC_EMAIL", "")
+    args.password = os.environ.get("PANASONIC_PASSWORD", "")
+    if not args.email or not args.password:
+        print(json.dumps({"ok": False, "error": "PANASONIC_EMAIL / PANASONIC_PASSWORD not set"}))
+        return
 
     try:
         result = asyncio.run(dispatch(args))

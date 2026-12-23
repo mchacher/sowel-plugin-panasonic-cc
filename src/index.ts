@@ -165,14 +165,29 @@ class PanasonicBridge {
   }
 
   private exec(command: string, email: string, password: string, extraArgs: string[] = []): Promise<BridgeResponse> {
-    const args = [this.bridgePath, command, "--email", email, "--password", password, "--token-file", this.tokenFile, ...extraArgs];
+    const args = [this.bridgePath, command, "--token-file", this.tokenFile, ...extraArgs];
     this.logger.debug({ command, extraArgs }, "Executing Python bridge");
 
     return new Promise((resolve, reject) => {
-      execFile(this.pythonPath, args, { timeout: BRIDGE_TIMEOUT_MS, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
-        if (error) { this.logger.error({ err: error, stderr } as Record<string, unknown>, "Bridge failed"); reject(new Error(`Bridge failed: ${error.message}`)); return; }
-        if (stderr) this.logger.warn({ stderr: stderr.trim() } as Record<string, unknown>, "Bridge stderr");
-        try { resolve(JSON.parse(stdout) as BridgeResponse); }
+      // Credentials travel in the child's env, never on argv (execFile errors embed the full command line).
+      const env = { ...process.env, PANASONIC_EMAIL: email, PANASONIC_PASSWORD: password };
+      const redact = (t: string) => [password, email].filter(Boolean).reduce((a, x) => a.split(x).join("***"), t);
+      execFile(this.pythonPath, args, { timeout: BRIDGE_TIMEOUT_MS, maxBuffer: 1024 * 1024, env }, (error, stdout, stderr) => {
+        if (error) {
+          // Not logging `error` itself: it carries .cmd (the command line).
+          const e = error as NodeJS.ErrnoException & { killed?: boolean; signal?: string; code?: string | number };
+          const reason = e.killed ? `timeout after ${BRIDGE_TIMEOUT_MS / 1000}s` : `exit ${e.code ?? e.signal ?? "unknown"}`;
+          const lastErr = redact(String(stderr ?? "").trim()).split("\n").pop()?.slice(0, 300) ?? "";
+          this.logger.error({ command, reason, stderr: redact(String(stderr ?? "")).slice(-1000) } as Record<string, unknown>, "Bridge failed");
+          reject(new Error(`Bridge failed (${reason})${lastErr ? `: ${lastErr}` : ""}`));
+          return;
+        }
+        if (stderr) this.logger.warn({ stderr: redact(stderr.trim()) } as Record<string, unknown>, "Bridge stderr");
+        try {
+          const response = JSON.parse(stdout) as BridgeResponse;
+          if (response.error) response.error = redact(response.error);
+          resolve(response);
+        }
         catch { reject(new Error("Bridge returned invalid JSON")); }
       });
     });
