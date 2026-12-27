@@ -7,7 +7,7 @@
   "icon": "AirVent",
   "repo": "mchacher/sowel-plugin-panasonic-cc",
   "author": "mchacher",
-  "sowelVersion": ">=1.2.12",
+  "sowelVersion": ">=1.109.0",
   "settings": [
     {
       "key": "email",
