@@ -394,7 +394,7 @@ class PanasonicCCPlugin implements IntegrationPlugin {
 function mapDeviceToDiscovered(device: BridgeDevice): { device: DiscoveredDevice; orderMetas: { key: string; meta: OrderMeta }[] } {
   const features = device.features;
   const data: DiscoveredDevice["data"] = [
-    { key: "power", type: "boolean", category: "power" },
+    { key: "power", type: "boolean", category: "on_off_state" },
     { key: "operationMode", type: "enum", category: "generic" },
     { key: "targetTemperature", type: "number", category: "setpoint", unit: "°C" },
     { key: "insideTemperature", type: "number", category: "temperature", unit: "°C" },
